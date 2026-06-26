@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sequential Circuit Design Automation System</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="app-titlebar">
+      <div class="brand">
+        <span class="chip-icon" aria-hidden="true">▦</span>
+        <div>
+          <h1>Sequential Circuit Design Automation System</h1>
+          <p>2-bit state · 1 input X · 1 output Z · JK / D / T · Mealy / Moore</p>
+        </div>
+      </div>
+      <div class="title-actions">
+        <span class="badge badge-light">Static site ready</span>
+      </div>
+    </header>
+
+    <section class="student-strip">
+      <label>姓名 <input id="studentName" value="劉沛鈴" autocomplete="name" /></label>
+      <label>學號 <input id="studentId" value="1140553" /></label>
+      <span class="hint">輸入任意 2-bit state table 後按 GENERATE；未填的組合會視為 don't care。</span>
+    </section>
+
+    <section class="workspace">
+      <aside class="sidebar" aria-label="Input controls">
+        <section class="panel input-panel">
+          <h2>1. Model Type</h2>
+          <label class="radio-row"><input type="radio" name="model" value="Mealy" checked /> Mealy Model</label>
+          <label class="radio-row"><input type="radio" name="model" value="Moore" /> Moore Model</label>
+        </section>
+
+        <section class="panel input-panel">
+          <h2>2. Flip-Flop Type</h2>
+          <label class="radio-row"><input type="radio" name="ffType" value="JK" checked /> JK Flip-Flop</label>
+          <label class="radio-row"><input type="radio" name="ffType" value="D" /> D Flip-Flop</label>
+          <label class="radio-row"><input type="radio" name="ffType" value="T" /> T Flip-Flop</label>
+        </section>
+
+        <section class="panel input-panel grow-panel">
+          <h2>3. State Table Input</h2>
+          <div class="two-fields">
+            <label>Input Variables <input id="inputVars" value="X" readonly /></label>
+            <label>Output Variables <input id="outputVars" value="Z" readonly /></label>
+          </div>
+
+          <table class="state-table" aria-label="State Table">
+            <thead>
+              <tr><th>Present<br />State</th><th>X</th><th>Next<br />State</th><th>Z</th></tr>
+            </thead>
+            <tbody id="stateRows"></tbody>
+          </table>
+
+          <div class="button-row">
+            <button id="clearTable" type="button">Clear</button>
+            <button id="loadExample" type="button">Example A</button>
+            <button id="addRow" type="button">Add Row</button>
+            <button id="loadFullExample" type="button">Example B</button>
+          </div>
+        </section>
+
+        <section class="panel compact-note">
+          <h2>Notation &amp; limits</h2>
+          <p><b>X</b> 是輸入變數，<b>X'</b> 是反相輸入；K-map 內的 <b class="dc-symbol">X</b> 是 don't care。狀態可輸入 A/B/C/D 或 00/01/10/11。Moore 模式要求同一 present state 的 Z 必須一致。</p>
+        </section>
+      </aside>
+
+      <section class="outputs">
+        <div class="tab-bar" role="tablist">
+          <button class="tab active" data-target="output1" type="button">OUTPUT 1: EQUATIONS + K-MAP</button>
+          <button class="tab" data-target="output2" type="button">OUTPUT 2: CIRCUIT</button>
+          <button class="tab" data-target="output3" type="button">OUTPUT 3: STATE DIAGRAM</button>
+          <button class="tab" data-target="output4" type="button">OUTPUT 4: TIMING TRACE</button>
+        </div>
+
+        <section id="output1" class="tab-page active">
+          <div class="output-grid">
+            <section class="panel output-panel equations-panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Flip-Flop Input Equations <span id="equationModeLabel">(Auto Simplified)</span></h2>
+                  <p id="stateVarsLabel">State Variables: Q1 &nbsp; Q0</p>
+                </div>
+                <span id="teacherBadge" class="badge">Generated</span>
+              </div>
+              <table class="equation-table">
+                <thead><tr><th>Flip-Flop</th><th>Input</th><th>Equation</th></tr></thead>
+                <tbody id="equationRows"></tbody>
+              </table>
+              <p class="small-warning" id="modeNote" role="status"></p>
+              <div class="logic-audit" id="logicAudit" role="status"></div>
+            </section>
+
+            <section class="panel output-panel kmap-panel">
+              <div class="panel-header kmap-header">
+                <div><h2>K-Map</h2><p>rows: Q1; columns: Q0X (Gray code 00, 01, 11, 10)</p></div>
+                <div class="segmented" id="kmapTabs" aria-label="K-map selection"></div>
+              </div>
+
+              <div class="kmap-layout">
+                <div class="axis-label y-axis">Q1</div>
+                <div class="kmap-table-wrap" id="kmapWrap">
+                  <table class="kmap-table" aria-label="K-map">
+                    <thead><tr><th class="corner">Q0X</th><th>00</th><th>01</th><th>11</th><th>10</th></tr></thead>
+                    <tbody id="kmapBody"></tbody>
+                  </table>
+                  <svg id="kmapOverlay" class="kmap-overlay" aria-hidden="true"></svg>
+                </div>
+              </div>
+              <div class="kmap-equation" id="kmapEquation"></div>
+              <div class="legend"><span class="one-cell">1</span> = minterm　<span class="dc-cell">X</span> = don't care　0 = zero</div>
+            </section>
+          </div>
+        </section>
+
+        <section id="output2" class="tab-page">
+          <section class="panel diagram-panel">
+            <div class="diagram-toolbar">
+              <h2>Sequential Circuit Diagram</h2>
+              <div class="tool-buttons">
+                <button type="button" id="zoomOut" title="Zoom out">−</button>
+                <button type="button" id="zoomIn" title="Zoom in">＋</button>
+                <button type="button" id="fitView" title="Fit view">Fit</button>
+                <button type="button" id="downloadSvg" title="Download SVG">SVG</button>
+                <button type="button" id="downloadReport" title="Export Report">Report</button>
+              </div>
+            </div>
+            <div class="circuit-viewport" id="circuitViewport">
+              <svg id="circuitSvg" viewBox="0 0 1300 850" role="img" aria-labelledby="svgTitle svgDesc">
+                <title id="svgTitle">Sequential circuit diagram</title>
+                <desc id="svgDesc">Logic gates and two flip-flops generated from the simplified equations.</desc>
+                <defs>
+                  <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+                    <path d="M0,0 L0,6 L9,3 z" class="arrow-head"></path>
+                  </marker>
+                </defs>
+                <g id="circuitLayer"></g>
+              </svg>
+            </div>
+          </section>
+        </section>
+
+        <section id="output3" class="tab-page">
+          <section class="panel state-graph-panel">
+            <div class="diagram-toolbar">
+              <div>
+                <h2>State Transition Diagram</h2>
+                <p id="stateGraphCaption">Generated directly from the state table.</p>
+              </div>
+              <span class="badge">Live generated</span>
+            </div>
+            <div class="state-graph-viewport">
+              <svg id="stateGraphSvg" viewBox="0 0 1000 680" role="img" aria-labelledby="stateGraphTitle stateGraphDesc">
+                <title id="stateGraphTitle">State transition diagram</title>
+                <desc id="stateGraphDesc">States and transitions generated from the current state table.</desc>
+                <defs>
+                  <marker id="stateArrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+                    <path d="M0,0 L0,6 L9,3 z" class="state-arrow-head"></path>
+                  </marker>
+                </defs>
+                <g id="stateGraphLayer"></g>
+              </svg>
+            </div>
+            <p class="graph-legend">Mealy edge label: X/Z · Moore edge label: X, with Z shown inside each state.</p>
+          </section>
+        </section>
+
+        <section id="output4" class="tab-page">
+          <section class="panel timing-panel">
+            <div class="diagram-toolbar">
+              <div>
+                <h2>Timing Trace Simulator</h2>
+                <p>使用目前 state table 逐拍模擬，快速檢查 Q1/Q0/Z 是否合理。</p>
+              </div>
+              <span class="badge">Teacher wow feature</span>
+            </div>
+
+            <div class="trace-controls">
+              <label>Initial State
+                <select id="traceStart">
+                  <option value="A">A / 00</option>
+                  <option value="B">B / 01</option>
+                  <option value="C">C / 10</option>
+                  <option value="D">D / 11</option>
+                </select>
+              </label>
+              <label>X Sequence
+                <input id="traceInput" value="01011010" inputmode="numeric" />
+              </label>
+              <button type="button" id="tracePreset">Load demo sequence</button>
+            </div>
+
+            <div class="trace-summary-grid" id="traceSummary"></div>
+            <section class="design-doctor" aria-label="Design Doctor">
+              <div class="doctor-header">
+                <div>
+                  <h3>Design Doctor</h3>
+                  <p>自動檢查完整度、Moore 合法性、方程式驗證與 timing trace 狀態。</p>
+                </div>
+                <span id="doctorScore" class="doctor-score">--</span>
+              </div>
+              <div id="doctorChecks" class="doctor-checks"></div>
+            </section>
+            <div class="trace-wave-wrap">
+              <svg id="traceWaveSvg" viewBox="0 0 900 310" role="img" aria-label="Timing waveform"></svg>
+            </div>
+
+            <div class="trace-table-wrap">
+              <table class="trace-table">
+                <thead><tr><th>Clock</th><th>Present</th><th>X</th><th>Z</th><th>Next</th><th>Status</th></tr></thead>
+                <tbody id="traceRows"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+      </section>
+    </section>
+
+    <footer class="footer-actions">
+      <button type="button" id="settingsBtn">Settings</button>
+      <button type="button" id="generateBtn" class="primary">GENERATE</button>
+      <button type="button" id="exportBtn">EXPORT REPORT</button>
+      <button type="button" id="aboutBtn">About</button>
+    </footer>
+  </main>
+
+  <dialog id="aboutDialog">
+    <h2>About</h2>
+    <p>本工具支援 2-bit state、1 input X、1 output Z，以及 JK / D / T Flip-Flop。狀態可用 A/B/C/D 或 00/01/10/11。K-map、方程式、電路圖、state diagram、timing trace 與 Design Doctor 都由目前 state table 即時計算。</p>
+    <button id="closeAbout" type="button">Close</button>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>
